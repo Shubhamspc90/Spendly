@@ -2,59 +2,71 @@
 
 {% block title %}Spendly — Track Every Rupee{% endblock %}
 
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
+{% endblock %}
+
 {% block content %}
 
 <section class="hero">
     <div class="hero-inner">
-        <div class="hero-badge">Personal Finance Tracker</div>
+        <div class="hero-badge">
+            <span class="hero-badge-dot" aria-hidden="true"></span>
+            Free to use · No credit card needed
+        </div>
         <h1 class="hero-title">
-            Know where your<br>
-            <em>money goes</em>
+            Track every rupee.<br>
+            <span>Know where it goes.</span>
         </h1>
         <p class="hero-subtitle">
-            Log expenses, understand your spending patterns,
-            and take control of your financial life —
-            one transaction at a time.
+            Spendly helps you log expenses, spot patterns, and stay<br class="hero-subtitle-break">
+            on budget — without the spreadsheet headache.
         </p>
         <div class="hero-actions">
-            <a href="{{ url_for('register') }}" class="btn-primary">Start tracking free</a>
-            <a href="{{ url_for('login') }}" class="btn-ghost">Sign in</a>
+            <a href="{{ url_for('register') }}" class="hero-button">Create free account</a>
+            <a href="#hero-preview" class="hero-button hero-button-secondary">See how it works</a>
         </div>
     </div>
-    <div class="hero-visual">
-        <div class="mock-card">
-            <div class="mock-card-header">
-                <span class="mock-label">March 2026</span>
-                <span class="mock-total">₹12,450</span>
+    <div class="hero-preview" id="hero-preview" aria-label="Illustrative Spendly dashboard">
+        <div class="hero-window-controls" aria-hidden="true">
+            <span></span>
+            <span></span>
+            <span></span>
+        </div>
+        <div class="hero-summary">
+            <div class="hero-summary-card">
+                <span class="hero-summary-label">This month</span>
+                <strong class="hero-summary-value">₹18,240</strong>
+                <span class="hero-summary-note hero-summary-note-red">+12% vs last</span>
             </div>
-            <div class="mock-bars">
-                <div class="mock-bar-row">
-                    <span class="mock-cat">Bills</span>
-                    <div class="mock-bar-track">
-                        <div class="mock-bar" style="width: 72%"></div>
-                    </div>
-                    <span class="mock-amt">₹4,500</span>
+            <div class="hero-summary-card">
+                <span class="hero-summary-label">Budget left</span>
+                <strong class="hero-summary-value">₹6,760</strong>
+                <span class="hero-summary-note hero-summary-note-green">43% remaining</span>
+            </div>
+            <div class="hero-summary-card">
+                <span class="hero-summary-label">Transactions</span>
+                <strong class="hero-summary-value">34</strong>
+                <span class="hero-summary-note">this month</span>
+            </div>
+        </div>
+        <div class="hero-breakdown">
+            <div class="hero-breakdown-row">
+                <span>Food</span>
+                <div class="hero-progress-track">
+                    <div class="hero-progress hero-progress-food"></div>
                 </div>
-                <div class="mock-bar-row">
-                    <span class="mock-cat">Food</span>
-                    <div class="mock-bar-track">
-                        <div class="mock-bar mock-bar-2" style="width: 52%"></div>
-                    </div>
-                    <span class="mock-amt">₹3,200</span>
+            </div>
+            <div class="hero-breakdown-row">
+                <span>Travel</span>
+                <div class="hero-progress-track">
+                    <div class="hero-progress hero-progress-travel"></div>
                 </div>
-                <div class="mock-bar-row">
-                    <span class="mock-cat">Health</span>
-                    <div class="mock-bar-track">
-                        <div class="mock-bar mock-bar-3" style="width: 33%"></div>
-                    </div>
-                    <span class="mock-amt">₹2,050</span>
-                </div>
-                <div class="mock-bar-row">
-                    <span class="mock-cat">Transport</span>
-                    <div class="mock-bar-track">
-                        <div class="mock-bar mock-bar-4" style="width: 28%"></div>
-                    </div>
-                    <span class="mock-amt">₹1,800</span>
+            </div>
+            <div class="hero-breakdown-row">
+                <span>Bills</span>
+                <div class="hero-progress-track">
+                    <div class="hero-progress hero-progress-bills"></div>
                 </div>
             </div>
         </div>
