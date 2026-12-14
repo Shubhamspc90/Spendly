@@ -1,5 +1,108 @@
-# Students will write this file in Step 1 — Database Setup
-# This file should contain:
-#   get_db()   — returns a SQLite connection with row_factory and foreign keys enabled
-#   init_db()  — creates all tables using CREATE TABLE IF NOT EXISTS
-#   seed_db()  — inserts sample data for development
+import os
+import sqlite3
+from datetime import datetime, timedelta
+from werkzeug.security import generate_password_hash
+
+# Path to SQLite database file (project root)
+_DB_PATH = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "spendly.db")
+)
+
+
+def get_db():
+    """Return a sqlite3 connection configured for the Spendly app.
+
+    - `row_factory` is set to :class:`sqlite3.Row` so rows behave like dicts.
+    - Foreign‑key enforcement is enabled per PRAGMA.
+    """
+    conn = sqlite3.connect(_DB_PATH, detect_types=sqlite3.PARSE_DECLTYPES)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+def init_db():
+    """Create `users` and `expenses` tables if they are missing.
+
+    The schema is derived from the spec `01-database-setup.md`.
+    Using *CREATE TABLE IF NOT EXISTS* ensures the operation is idempotent.
+    """
+    sql = """
+    CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        email TEXT UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS expenses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        amount REAL NOT NULL,
+        category TEXT NOT NULL,
+        date TEXT NOT NULL,
+        description TEXT,
+        created_at TEXT DEFAULT (datetime('now')),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+    """
+    conn = get_db()
+    cur = conn.cursor()
+    cur.executescript(sql)
+    conn.commit()
+    cur.close()
+
+
+def seed_db():
+    """Insert a demo user and 8 sample expenses.
+
+    The function exits quietly if the `users` table already contains rows
+    to prevent duplicate inserts.
+    """
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT COUNT(*) FROM users")
+    if cur.fetchone()[0] > 0:
+        cur.close()
+        return
+
+    # Demo user data
+    demo_name = "Demo User"
+    demo_email = "demo@spendly.com"
+    demo_password_hash = generate_password_hash("demo123")
+
+    cur.execute(
+        "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
+        (demo_name, demo_email, demo_password_hash),
+    )
+    user_id = cur.lastrowid
+
+    # Sample expenses – 8 entries covering each category at least once
+    categories = [
+        "Food",
+        "Transport",
+        "Bills",
+        "Health",
+        "Entertainment",
+        "Shopping",
+        "Other",
+        "Food",  # duplicate category to reach 8 items
+    ]
+    base_date = datetime(2026, 12, 1)
+    expenses = []
+    for i, category in enumerate(categories):
+        expense = (
+            user_id,
+            round(10 + i * 5.5, 2),  # arbitrary amounts
+            category,
+            (base_date + timedelta(days=i)).strftime("%Y-%m-%d"),
+            f"Sample expense {i + 1}",
+        )
+        expenses.append(expense)
+
+    cur.executemany(
+        "INSERT INTO expenses (user_id, amount, category, date, description) VALUES (?, ?, ?, ?, ?)",
+        expenses,
+    )
+    conn.commit()
+    cur.close()
