@@ -1,0 +1,73 @@
+import os
+import tempfile
+import pytest
+from app import app
+from werkzeug.security import check_password_hash
+import database.db as db_module
+
+# Keep the original database path to restore after tests
+_ORIGINAL_DB_PATH = db_module._DB_PATH
+
+@pytest.fixture(autouse=True)
+def use_temp_db(tmpdir):
+    """Patch the database path to a temporary file for each test run."""
+    temp_db_path = os.path.join(tmpdir, "temp.db")
+    db_module._DB_PATH = temp_db_path
+    # Initialize the schema using the real init_db function
+    db_module.init_db()
+    yield
+    # Clean up: restore original path and delete temp file
+    db_module._DB_PATH = _ORIGINAL_DB_PATH
+    if os.path.exists(temp_db_path):
+        os.remove(temp_db_path)
+
+@pytest.fixture
+def client():
+    return app.test_client()
+
+def test_register_success(client):
+    """Test that a new user can successfully register and is redirected."""
+    response = client.post(
+        "/register",
+        data={"name": "Alice", "email": "alice@example.com", "password": "strongpw"},
+        follow_redirects=True,
+    )
+    # Expect to be redirected to login page, which returns a 200 status
+    assert response.status_code == 200
+    assert b"Sign in" in response.data
+
+    # Verify user stored in database
+    conn = db_module.get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM users WHERE email = ?", ("alice@example.com",))
+    user = cur.fetchone()
+    assert user is not None
+    assert user["name"] == "Alice"
+    # Password should be hashed correctly
+    assert check_password_hash(user["password_hash"], "strongpw")
+    cur.close()
+
+def test_duplicate_email(client):
+    """Attempt to register a user with an email that already exists."""
+    # First registration
+    client.post(
+        "/register",
+        data={"name": "Bob", "email": "bob@example.com", "password": "secret"},
+        follow_redirects=True,
+    )
+    # Second registration with same email
+    response = client.post(
+        "/register",
+        data={"name": "Bobby", "email": "bob@example.com", "password": "another"},
+        follow_redirects=True,
+    )
+    # Should still be on register page with an error message
+    assert b"Email already registered" in response.data
+    assert b"Create your account" in response.data
+    # Ensure only one user in the table
+    conn = db_module.get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT COUNT(*) FROM users WHERE email = ?", ("bob@example.com",))
+    count = cur.fetchone()[0]
+    assert count == 1
+    cur.close()

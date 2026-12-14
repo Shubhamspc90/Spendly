@@ -53,6 +53,37 @@ def init_db():
     cur.close()
 
 
+def insert_user(name, email, password_hash):
+    """Insert a new user into the users table.
+
+    Parameters:
+    - name (str): The full name of the user.
+    - email (str): The user's unique e‑mail address.
+    - password_hash (str): Result of ``generate_password_hash``.
+
+    Returns:
+    - ``int``: The new user id on success.
+    - ``None``: If ``email`` already exists (integrity error).
+
+    The function uses a parameterised ``INSERT`` statement to avoid SQL
+    injection and catches the ``sqlite3.IntegrityError`` raised when the
+    ``UNIQUE`` constraint on ``email`` would be violated.
+    """
+    conn = get_db()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
+            (name, email, password_hash),
+        )
+        conn.commit()
+        return cur.lastrowid
+    except sqlite3.IntegrityError:
+        return None
+    finally:
+        cur.close()
+
+
 def seed_db():
     """Insert a demo user and 8 sample expenses.
 

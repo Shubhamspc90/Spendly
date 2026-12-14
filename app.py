@@ -1,5 +1,6 @@
-from flask import Flask, render_template
-from database.db import init_db, seed_db
+from flask import Flask, render_template, request, redirect, url_for
+from werkzeug.security import generate_password_hash
+from database.db import init_db, seed_db, insert_user
 
 app = Flask(__name__)
 
@@ -11,8 +12,33 @@ app = Flask(__name__)
 def landing():
     return render_template("landing.html")
 
-@app.route("/register")
+@app.route("/register", methods=["GET", "POST"])
 def register():
+    """Handle user registration.
+
+    GET  → render the registration form.
+    POST → validate input, hash the password and try to insert a new user.
+    Duplicate ``email`` attempts are caught and result in the form being
+    re‑rendered with an appropriate error message.
+    """
+    if request.method == "POST":
+        name = (request.form.get("name") or "").strip()
+        email = (request.form.get("email") or "").strip()
+        password = (request.form.get("password") or "").strip()
+
+        if not (name and email and password):
+            return render_template("register.html", error="All fields are required.")
+
+        password_hash = generate_password_hash(password)
+        user_id = insert_user(name, email, password_hash)
+        if user_id is None:
+            # An IntegrityError indicates a duplicate email.
+            return render_template("register.html", error="Email already registered.")
+
+        # Successful registration → redirect to login page.
+        return redirect(url_for("login"))
+
+    # GET request
     return render_template("register.html")
 
 @app.route("/login")
