@@ -83,6 +83,31 @@ def insert_user(name, email, password_hash):
     finally:
         cur.close()
 
+def get_user_by_email(email):
+        """Retrieve a user row by email.
+
+        Parameters
+        ----------
+        email : str
+            Email address of the user to find.
+
+        Returns
+        -------
+        sqlite3.Row | None
+            The matching row or None if no user exists.
+        """
+        conn = get_db()
+        cur = conn.cursor()
+        try:
+            cur.execute(
+                "SELECT * FROM users WHERE email = ?",
+                (email,),
+            )
+            row = cur.fetchone()
+            return row
+        finally:
+            cur.close()
+
 
 def seed_db():
     """Insert a demo user and 8 sample expenses.
