@@ -1,8 +1,11 @@
-from flask import Flask, render_template, request, redirect, url_for
-from werkzeug.security import generate_password_hash
-from database.db import init_db, seed_db, insert_user
+from flask import Flask, render_template, request, redirect, url_for, session, flash
+from werkzeug.security import generate_password_hash, check_password_hash
+from database.db import init_db, seed_db, insert_user, get_user_by_email
+import os
+
 
 app = Flask(__name__)
+app.secret_key = os.getenv('FLASK_SECRET_KEY', 'dev-secret')
 
 # ------------------------------------------------------------------ #
 # Routes                                                              #
@@ -41,8 +44,20 @@ def register():
     # GET request
     return render_template("register.html")
 
-@app.route("/login")
+@app.route("/login", methods=["GET", "POST"])
 def login():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip()
+        password = request.form.get("password", "").strip()
+        if not email or not password:
+            flash("Invalid email or password.")
+            return render_template("login.html")
+        user = get_user_by_email(email)
+        if user is None or not check_password_hash(user["password_hash"], password):
+            flash("Invalid email or password.")
+            return render_template("login.html")
+        session["user_id"] = user["id"]
+        return redirect(url_for("landing"))
     return render_template("login.html")
 
 @app.route("/terms")
@@ -59,7 +74,8 @@ def privacy():
 
 @app.route("/logout")
 def logout():
-    return "Logout — coming in Step 3"
+    session.clear()
+    return redirect(url_for("landing"))
 
 @app.route("/profile")
 def profile():
