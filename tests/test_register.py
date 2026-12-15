@@ -29,7 +29,12 @@ def test_register_success(client):
     """Test that a new user can successfully register and is redirected."""
     response = client.post(
         "/register",
-        data={"name": "Alice", "email": "alice@example.com", "password": "strongpw"},
+        data={
+            "name": "Shubham Chauhan",
+            "email": "shubham123@example.com",
+            "password": "strongpw",
+            "confirm_password": "strongpw",
+        },
         follow_redirects=True,
     )
     # Expect to be redirected to login page, which returns a 200 status
@@ -39,26 +44,64 @@ def test_register_success(client):
     # Verify user stored in database
     conn = db_module.get_db()
     cur = conn.cursor()
-    cur.execute("SELECT * FROM users WHERE email = ?", ("alice@example.com",))
+    cur.execute("SELECT * FROM users WHERE email = ?", ("shubham123@example.com",))
     user = cur.fetchone()
     assert user is not None
-    assert user["name"] == "Alice"
+    assert user["name"] == "Shubham Chauhan"
     # Password should be hashed correctly
     assert check_password_hash(user["password_hash"], "strongpw")
     cur.close()
+    conn.close()
+
+def test_login_redirects_to_profile(client):
+    client.post(
+        "/register",
+        data={
+            "name": "Shubham Chauhan",
+            "email": "shubham123@example.com",
+            "password": "strongpw",
+            "confirm_password": "strongpw",
+        },
+    )
+
+    response = client.post(
+        "/login",
+        data={"email": "shubham123@example.com", "password": "strongpw"},
+    )
+
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/profile")
+
+    profile_response = client.get(response.headers["Location"])
+    page = profile_response.get_data(as_text=True)
+    assert profile_response.status_code == 200
+    assert "SC" in page
+    assert "₹1,234.56" in page
+    assert "Dec 05, 2026" in page
+    assert "Category Breakdown" not in page
 
 def test_duplicate_email(client):
     """Attempt to register a user with an email that already exists."""
     # First registration
     client.post(
         "/register",
-        data={"name": "Bob", "email": "bob@example.com", "password": "secret"},
+        data={
+            "name": "Bob",
+            "email": "bob@example.com",
+            "password": "secret123",
+            "confirm_password": "secret123",
+        },
         follow_redirects=True,
     )
     # Second registration with same email
     response = client.post(
         "/register",
-        data={"name": "Bobby", "email": "bob@example.com", "password": "another"},
+        data={
+            "name": "Bobby",
+            "email": "bob@example.com",
+            "password": "another123",
+            "confirm_password": "another123",
+        },
         follow_redirects=True,
     )
     # Should still be on register page with an error message
@@ -71,3 +114,4 @@ def test_duplicate_email(client):
     count = cur.fetchone()[0]
     assert count == 1
     cur.close()
+    conn.close()

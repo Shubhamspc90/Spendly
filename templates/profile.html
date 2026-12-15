@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+
+{% block title %}Profile{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="profile-page">
+    <section class="user-card" aria-label="Profile">
+        <div class="avatar" aria-hidden="true">{{ user_info.name.split()[:2] | map('first') | join | upper }}</div>
+        <div class="user-details">
+            <h1>{{ user_info.name }}</h1>
+            <p class="user-email">{{ user_info.email }}</p>
+            <p class="member-since">Member since {{ user_info.member_since }}</p>
+        </div>
+    </section>
+
+    <section class="summary-stats" aria-label="Account summary">
+        <div class="summary-item">
+            <span class="value">₹{{ "{:,.2f}".format(summary.total_spent) }}</span>
+            <span class="summary-label">Total spent</span>
+        </div>
+        <div class="summary-item">
+            <span class="value">{{ summary.transaction_count }}</span>
+            <span class="summary-label">Transactions</span>
+        </div>
+        <div class="summary-item">
+            <span class="value">{{ summary.top_category }}</span>
+            <span class="summary-label">Top category</span>
+        </div>
+    </section>
+
+    <section class="history" aria-labelledby="recent-transactions-title">
+        <h2 id="recent-transactions-title">Recent Transactions</h2>
+        <div class="table-wrap">
+            <table class="transaction-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Date</th>
+                        <th scope="col">Description</th>
+                        <th scope="col">Category</th>
+                        <th scope="col" class="amount-column">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for txn in recent_transactions %}
+                    <tr>
+                        <td>{{ txn.date }}</td>
+                        <td>{{ txn.description }}</td>
+                        <td>
+                            <span class="category-badge category-{{ txn.category|lower|replace(' ', '-') }}">
+                                {{ txn.category }}
+                            </span>
+                        </td>
+                        <td class="amount-column">₹{{ "{:,.2f}".format(txn.amount) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

@@ -51,6 +51,7 @@ def init_db():
     cur.executescript(sql)
     conn.commit()
     cur.close()
+    conn.close()
 
 
 def insert_user(name, email, password_hash):
@@ -82,6 +83,7 @@ def insert_user(name, email, password_hash):
         return None
     finally:
         cur.close()
+        conn.close()
 
 def get_user_by_email(email):
         """Retrieve a user row by email.
@@ -107,6 +109,7 @@ def get_user_by_email(email):
             return row
         finally:
             cur.close()
+            conn.close()
 
 
 def seed_db():
