@@ -1,17 +1,32 @@
+"""Main application for Spendly.
+
+This file contains the Flask app and all route handlers.  The
+implementation follows the specifications in ``CLAUDE.md`` and the
+tests for the profile page.
+"""
+
 from flask import Flask, render_template, request, redirect, url_for, session, flash
 from werkzeug.security import generate_password_hash, check_password_hash
-from database.db import init_db, seed_db, insert_user, get_user_by_email
 import os
-
-app = Flask(__name__)
-app.secret_key = os.getenv('FLASK_SECRET_KEY', 'dev-secret')
-
-# New import for email validation
+import datetime
 import re
 
-# ------------------------------------------------------------------ #
-# Routes                                                              #
-# ------------------------------------------------------------------ #
+# Database helpers
+from database.db import init_db, seed_db, insert_user, get_user_by_email
+# Query helpers for the profile page
+from database.queries import (
+    get_user_by_id,
+    get_summary_stats,
+    get_recent_transactions,
+    get_category_breakdown,
+)
+
+app = Flask(__name__)
+app.secret_key = os.getenv("FLASK_SECRET_KEY", "dev-secret")
+
+# ------------------------------------------------------------------
+# Routes
+# ------------------------------------------------------------------
 
 @app.route("/")
 def landing():
@@ -23,8 +38,7 @@ def register():
 
     GET  → render the registration form.
     POST → validate input, hash the password and try to insert a new user.
-    Duplicate ``email`` attempts are caught and result in the form being
-    re‑rendered with an appropriate error message.
+    Duplicate ``email`` attempts are caught and result in an error message.
     """
     if request.method == "POST":
         name = (request.form.get("name") or "").strip()
@@ -73,33 +87,38 @@ def login():
 def profile():
     if not session.get("user_id"):
         return redirect(url_for("login"))
+
+    user_id = session["user_id"]
+    user = get_user_by_id(user_id)
+    if not user:
+        return redirect(url_for("login"))
+    try:
+        created_at = datetime.datetime.strptime(user["created_at"], "%Y-%m-%d %H:%M:%S")
+    except Exception:
+        created_at = datetime.datetime.utcnow()
+    member_since = created_at.strftime("%B %Y")
+
     user_info = {
-        "name": session.get("user_name", "Demo User"),
-        "email": session.get("user_email", "demo@spendly.com"),
-        "member_since": "January 2022"
+        "name": user["name"],
+        "email": user["email"],
+        "member_since": member_since,
     }
-    summary = {
-        "total_spent": 1234.56,
-        "transaction_count": 27,
-        "top_category": "Food"
-    }
-    recent_transactions = [
-        {"date": "Dec 05, 2026", "description": "Supermarket groceries", "category": "Food", "amount": 54.23},
-        {"date": "Dec 04, 2026", "description": "Bus fare", "category": "Transport", "amount": 2.50},
-        {"date": "Dec 03, 2026", "description": "Electricity bill", "category": "Bills", "amount": 75.80}
-    ]
-    category_breakdown = [
-        {"category": "Food", "total": 300.00},
-        {"category": "Transport", "total": 50.00},
-        {"category": "Bills", "total": 120.00}
-    ]
+
+    summary = get_summary_stats(user_id)
+    if summary.get("top_category") == "---" or summary.get("top_category") is None:
+        summary["top_category"] = "—"
+
+    recent_transactions = get_recent_transactions(user_id, limit=10)
+    category_breakdown = get_category_breakdown(user_id)
+
     return render_template(
         "profile.html",
         user_info=user_info,
         summary=summary,
         recent_transactions=recent_transactions,
-        category_breakdown=category_breakdown
+        category_breakdown=category_breakdown,
     )
+
 @app.route("/terms")
 def terms():
     return render_template("terms.html")
@@ -108,9 +127,9 @@ def terms():
 def privacy():
     return render_template("privacy.html")
 
-# ------------------------------------------------------------------ #
-# Placeholder routes — students will implement these                  #
-# ------------------------------------------------------------------ #
+# ------------------------------------------------------------------
+# Placeholder routes (students will implement these)
+# ------------------------------------------------------------------
 
 @app.route("/logout")
 def logout():
