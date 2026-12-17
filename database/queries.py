@@ -16,10 +16,27 @@ from typing import Dict, List, Tuple
 
 from database.db import get_db
 
-
 # --------------------------------------------------------------------------
 # Public functions
 # --------------------------------------------------------------------------
+
+def _format_expense_date(value: str | None) -> str:
+    if value is None:
+        return "Unknown"
+    try:
+        return datetime.datetime.strptime(value, "%Y-%m-%d").strftime("%b %d, %Y")
+    except ValueError:
+        return value
+
+
+def _date_range_clause(
+    date_from: str | None,
+    date_to: str | None,
+) -> tuple[str, list[str]]:
+    if date_from is None or date_to is None:
+        return "", []
+    return " AND date BETWEEN ? AND ?", [date_from, date_to]
+
 
 def get_user_by_id(user_id: int) -> Dict | None:
     """Return user information for *user_id*.
@@ -46,78 +63,83 @@ def get_user_by_id(user_id: int) -> Dict | None:
     finally:
         conn.close()
 
-
-def get_summary_stats(user_id: int) -> Dict:
+def get_summary_stats(
+    user_id: int,
+    date_from: str | None = None,
+    date_to: str | None = None,
+) -> Dict:
     """Return summary statistics for a user's expenses.
 
-    Returns a dict with keys:
-
-    * ``total_spent`` → float, sum of amounts
-    * ``transaction_count`` → int
-    * ``top_category`` → str; ``"—"`` (em dash) when no expenses.
+    The summary includes the total amount spent, transaction count and top
+    category. When both date bounds are provided, only expenses in that
+    inclusive range are included.
     """
     conn = get_db()
     try:
         cur = conn.cursor()
+        date_clause, date_params = _date_range_clause(date_from, date_to)
+        # Total spent and transaction count across all expenses
+        cur.execute(
+            "SELECT COALESCE(SUM(amount), 0) AS total_spent, COUNT(*) AS transaction_count "
+            "FROM expenses WHERE user_id = ?" + date_clause,
+            (user_id, *date_params),
+        )
+        total_row = cur.fetchone()
+        total_spent = round(total_row["total_spent"], 2)
+        transaction_count = total_row["transaction_count"]
+
+        # Category with the highest total expenditure
         cur.execute(
             """
-            SELECT total, count, top_category FROM (
-                SELECT SUM(amount) AS total,
-                       COUNT(*) AS count,
-                       category AS top_category,
-                       SUM(amount) AS cat_total
-                FROM expenses
-                WHERE user_id = ?
-                GROUP BY category
-                ORDER BY cat_total DESC
-                LIMIT 1
-            )
+            SELECT category
+            FROM expenses
+            WHERE user_id = ?
+            """ + date_clause + """
+            GROUP BY category
+            ORDER BY SUM(amount) DESC
+            LIMIT 1
             """,
-            (user_id,),
+            (user_id, *date_params),
         )
-        row = cur.fetchone()
-        if row is None:
-            return {
-                "total_spent": 0.0,
-                "transaction_count": 0,
-                "top_category": "—",
-            }
+        top_category_row = cur.fetchone()
+        top_category = top_category_row["category"] if top_category_row else "—"
+
         return {
-            "total_spent": round(row["total"], 2),
-            "transaction_count": row["count"],
-            "top_category": row["top_category"],
+            "total_spent": total_spent,
+            "transaction_count": transaction_count,
+            "top_category": top_category,
         }
     finally:
         conn.close()
 
-
-def get_recent_transactions(user_id: int, limit: int = 10) -> List[Dict]:
+def get_recent_transactions(
+    user_id: int,
+    limit: int = 10,
+    date_from: str | None = None,
+    date_to: str | None = None,
+) -> List[Dict]:
     """Return a list of the *limit* most recent transactions for *user_id*.
 
     Each item contains ``date`` (formatted as ``%b %d, %Y``), ``description``,
-    ``category`` and ``amount``.
+    ``category`` and ``amount``. Optional date bounds are inclusive.
     """
     conn = get_db()
     try:
         cur = conn.cursor()
+        date_clause, date_params = _date_range_clause(date_from, date_to)
         cur.execute(
             "SELECT date, description, category, amount FROM expenses "
-            "WHERE user_id = ? "
+            "WHERE user_id = ?" + date_clause + " "
             "ORDER BY date DESC, id DESC "
             "LIMIT ?",
-            (user_id, limit),
+            (user_id, *date_params, limit),
         )
         rows = cur.fetchall()
         txns: List[Dict] = []
         for row in rows:
-            try:
-                dt = datetime.datetime.strptime(row["date"], "%Y-%m-%d")
-                date_str = dt.strftime("%b %d, %Y")
-            except Exception:
-                date_str = row["date"]
             txns.append(
                 {
-                    "date": date_str,
+                    "date": _format_expense_date(row["date"]),
                     "description": row["description"],
                     "category": row["category"],
                     "amount": round(row["amount"], 2),
@@ -127,22 +149,27 @@ def get_recent_transactions(user_id: int, limit: int = 10) -> List[Dict]:
     finally:
         conn.close()
 
-
-def get_category_breakdown(user_id: int) -> List[Dict]:
+def get_category_breakdown(
+    user_id: int,
+    date_from: str | None = None,
+    date_to: str | None = None,
+) -> List[Dict]:
     """Return breakdown of expenses by category.
 
     The list is ordered by ``total`` descending and each entry contains
-    ``category``, ``total`` and ``pct`` (int, rounded, sums to 100).
+    ``category``, ``total`` and ``pct`` (int, rounded, sums to 100). Optional
+    date bounds limit which expenses are included.
     """
     conn = get_db()
     try:
         cur = conn.cursor()
+        date_clause, date_params = _date_range_clause(date_from, date_to)
         cur.execute(
             "SELECT category, SUM(amount) AS total FROM expenses "
-            "WHERE user_id = ? "
+            "WHERE user_id = ?" + date_clause + " "
             "GROUP BY category "
             "ORDER BY total DESC",
-            (user_id,),
+            (user_id, *date_params),
         )
         rows = cur.fetchall()
         if not rows:
