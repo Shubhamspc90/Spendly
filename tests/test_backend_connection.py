@@ -1,5 +1,6 @@
 import datetime
 import pytest
+import database.db as db_module
 from database.db import init_db, seed_db
 from database.queries import (
     get_user_by_id,
@@ -9,8 +10,9 @@ from database.queries import (
 )
 
 # Use a fixture to ensure a fresh database for each test module.
-@pytest.fixture(scope="module")
-def db():
+@pytest.fixture
+def db(tmp_path, monkeypatch):
+    monkeypatch.setattr(db_module, "_DB_PATH", str(tmp_path / "backend-connection.db"))
     init_db()
     seed_db()
     yield

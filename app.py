@@ -1,15 +1,11 @@
-"""Main application for Spendly.
-
-This file contains the Flask app and all route handlers.  The
-implementation follows the specifications in ``CLAUDE.md`` and the
-tests for the profile page.
-"""
+import calendar
+import datetime
+import os
+import re
+import secrets
 
 from flask import Flask, render_template, request, redirect, url_for, session, flash
 from werkzeug.security import generate_password_hash, check_password_hash
-import os
-import datetime
-import re
 
 # Database helpers
 from database.db import init_db, seed_db, insert_user, get_user_by_email
@@ -22,7 +18,58 @@ from database.queries import (
 )
 
 app = Flask(__name__)
-app.secret_key = os.getenv("FLASK_SECRET_KEY", "dev-secret")
+# Set FLASK_SECRET_KEY in deployments so sessions remain valid across restarts.
+app.secret_key = os.getenv("FLASK_SECRET_KEY") or secrets.token_hex(32)
+
+
+def _subtract_months(value: datetime.date, months: int) -> datetime.date:
+    month_index = value.year * 12 + value.month - 1 - months
+    year, month_index = divmod(month_index, 12)
+    month = month_index + 1
+    day = min(value.day, calendar.monthrange(year, month)[1])
+    return datetime.date(year, month, day)
+
+
+def _parse_filter_date(value: str | None) -> str | None:
+    if not value:
+        return None
+    try:
+        parsed_date = datetime.datetime.strptime(value, "%Y-%m-%d").date()
+    except ValueError:
+        return None
+    return value if parsed_date.isoformat() == value else None
+
+
+def _build_date_presets(
+    date_from: str | None,
+    date_to: str | None,
+) -> list[dict[str, str | bool | None]]:
+    today = datetime.date.today()
+    today_iso = today.isoformat()
+    presets = [
+        {
+            "label": "This Month",
+            "date_from": today.replace(day=1).isoformat(),
+            "date_to": today_iso,
+        },
+        {
+            "label": "Last 3 Months",
+            "date_from": _subtract_months(today, 3).isoformat(),
+            "date_to": today_iso,
+        },
+        {
+            "label": "Last 6 Months",
+            "date_from": _subtract_months(today, 6).isoformat(),
+            "date_to": today_iso,
+        },
+        {"label": "All Time", "date_from": None, "date_to": None},
+    ]
+    for preset in presets:
+        preset["active"] = (
+            preset["date_from"] == date_from and preset["date_to"] == date_to
+        )
+    return presets
+
 
 # ------------------------------------------------------------------
 # Routes
@@ -43,12 +90,14 @@ def register():
     if request.method == "POST":
         name = (request.form.get("name") or "").strip()
         email = (request.form.get("email") or "").strip()
-        password = (request.form.get("password") or "").strip()
-        confirm_password = (request.form.get("confirm_password") or "").strip()
+        password = request.form.get("password") or ""
+        confirm_password = request.form.get("confirm_password") or ""
 
+        if not name:
+            return render_template("register.html", error="Name is required.")
         if not re.match(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$", email):
             return render_template("register.html", error="Invalid email format.")
-        if len(password) < 8:
+        if len(password) < 8 or not password.strip():
             return render_template("register.html", error="Password must be at least 8 characters.")
         if password != confirm_password:
             return render_template("register.html", error="Passwords do not match.")
@@ -69,7 +118,7 @@ def register():
 def login():
     if request.method == "POST":
         email = request.form.get("email", "").strip()
-        password = request.form.get("password", "").strip()
+        password = request.form.get("password", "")
         if not email or not password:
             flash("Invalid email or password.")
             return render_template("login.html")
@@ -94,9 +143,10 @@ def profile():
         return redirect(url_for("login"))
     try:
         created_at = datetime.datetime.strptime(user["created_at"], "%Y-%m-%d %H:%M:%S")
-    except Exception:
-        created_at = datetime.datetime.utcnow()
-    member_since = created_at.strftime("%B %Y")
+    except (TypeError, ValueError):
+        member_since = "Unknown"
+    else:
+        member_since = created_at.strftime("%B %Y")
 
     user_info = {
         "name": user["name"],
@@ -104,12 +154,23 @@ def profile():
         "member_since": member_since,
     }
 
-    summary = get_summary_stats(user_id)
+    date_from = _parse_filter_date(request.args.get("date_from"))
+    date_to = _parse_filter_date(request.args.get("date_to"))
+
+    if not date_from or not date_to:
+        date_from = date_to = None
+    elif date_from > date_to:
+        flash("Start date must be before end date.", "error")
+        date_from = date_to = None
+
+    summary = get_summary_stats(user_id, date_from, date_to)
     if summary.get("top_category") == "---" or summary.get("top_category") is None:
         summary["top_category"] = "—"
 
-    recent_transactions = get_recent_transactions(user_id, limit=10)
-    category_breakdown = get_category_breakdown(user_id)
+    recent_transactions = get_recent_transactions(
+        user_id, limit=10, date_from=date_from, date_to=date_to
+    )
+    category_breakdown = get_category_breakdown(user_id, date_from, date_to)
 
     return render_template(
         "profile.html",
@@ -117,6 +178,9 @@ def profile():
         summary=summary,
         recent_transactions=recent_transactions,
         category_breakdown=category_breakdown,
+        date_from=date_from,
+        date_to=date_to,
+        date_presets=_build_date_presets(date_from, date_to),
     )
 
 @app.route("/terms")

@@ -289,6 +289,27 @@ a { color: inherit; text-decoration: none; }
 
 .form-input::placeholder { color: var(--ink-faint); }
 
+.password-field {
+    display: flex;
+    align-items: stretch;
+    gap: 0.5rem;
+}
+
+.password-field .form-input {
+    flex: 1;
+    min-width: 0;
+}
+
+.toggle-visibility {
+    padding: 0 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--paper-card);
+    color: var(--ink-muted);
+    cursor: pointer;
+    font: inherit;
+}
+
 .btn-submit {
     width: 100%;
     padding: 0.7rem;

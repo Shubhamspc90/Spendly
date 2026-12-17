@@ -1,5 +1,4 @@
 import os
-import tempfile
 import pytest
 from app import app
 from werkzeug.security import check_password_hash
@@ -76,8 +75,9 @@ def test_login_redirects_to_profile(client):
     page = profile_response.get_data(as_text=True)
     assert profile_response.status_code == 200
     assert "SC" in page
-    assert "₹1,234.56" in page
-    assert "Dec 05, 2026" in page
+    assert "₹0.00" in page
+    assert "No expenses have been added yet." in page
+    assert "Dec 05, 2026" not in page
     assert "Category Breakdown" not in page
 
 def test_duplicate_email(client):
@@ -115,3 +115,98 @@ def test_duplicate_email(client):
     assert count == 1
     cur.close()
     conn.close()
+
+def test_registration_rejects_blank_name(client):
+    response = client.post(
+        "/register",
+        data={
+            "name": "   ",
+            "email": "blank@example.com",
+            "password": "strongpw",
+            "confirm_password": "strongpw",
+        },
+    )
+
+    assert response.status_code == 200
+    assert b"Name is required." in response.data
+    assert db_module.get_user_by_email("blank@example.com") is None
+
+def test_registration_rejects_whitespace_only_password(client):
+    response = client.post(
+        "/register",
+        data={
+            "name": "Whitespace Password",
+            "email": "spaces-only@example.com",
+            "password": "        ",
+            "confirm_password": "        ",
+        },
+    )
+
+    assert response.status_code == 200
+    assert b"Password must be at least 8 characters." in response.data
+    assert db_module.get_user_by_email("spaces-only@example.com") is None
+
+def test_login_rejects_invalid_password_without_creating_session(client):
+    client.post(
+        "/register",
+        data={
+            "name": "Login Tester",
+            "email": "login@example.com",
+            "password": "strongpw",
+            "confirm_password": "strongpw",
+        },
+    )
+
+    response = client.post(
+        "/login",
+        data={"email": "login@example.com", "password": "wrongpass"},
+    )
+
+    assert response.status_code == 200
+    assert b"Invalid email or password." in response.data
+    with client.session_transaction() as session:
+        assert "user_id" not in session
+
+
+def test_logout_clears_authenticated_session(client):
+    client.post(
+        "/register",
+        data={
+            "name": "Logout Tester",
+            "email": "logout@example.com",
+            "password": "strongpw",
+            "confirm_password": "strongpw",
+        },
+    )
+    client.post(
+        "/login",
+        data={"email": "logout@example.com", "password": "strongpw"},
+    )
+
+    response = client.get("/logout")
+
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/")
+    with client.session_transaction() as session:
+        assert "user_id" not in session
+
+
+def test_registration_preserves_password_whitespace(client):
+    password = " strongpw "
+    client.post(
+        "/register",
+        data={
+            "name": "Whitespace Tester",
+            "email": "spaces@example.com",
+            "password": password,
+            "confirm_password": password,
+        },
+    )
+
+    response = client.post(
+        "/login",
+        data={"email": "spaces@example.com", "password": password},
+    )
+
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/profile")

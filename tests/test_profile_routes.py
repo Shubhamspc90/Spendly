@@ -1,12 +1,12 @@
-import json
 import pytest
-from flask import Flask
 from app import app as flask_app
+import database.db as db_module
 
 # Use Flask's test client via pytest fixture
 @pytest.fixture
-def client():
+def client(tmp_path, monkeypatch):
     flask_app.config["TESTING"] = True
+    monkeypatch.setattr(db_module, "_DB_PATH", str(tmp_path / "profile-routes.db"))
     with flask_app.test_client() as client:
         # Ensure database is seeded
         from database.db import init_db, seed_db
@@ -41,6 +41,8 @@ def test_profile_authenticated_demo_user(client):
     # Category breakdown list items
     # Count 7 category tags, some may be repeated
     assert data.count("category-") >= 7
+    assert "Category Breakdown" in data
+    assert "₹196.24" in data
 
 
 def test_profile_new_user_no_expenses(client):

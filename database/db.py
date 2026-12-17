@@ -22,11 +22,7 @@ def get_db():
 
 
 def init_db():
-    """Create `users` and `expenses` tables if they are missing.
-
-    The schema is derived from the spec `01-database-setup.md`.
-    Using *CREATE TABLE IF NOT EXISTS* ensures the operation is idempotent.
-    """
+    """Create `users` and `expenses` tables if they do not already exist."""
     sql = """
     CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -65,10 +61,6 @@ def insert_user(name, email, password_hash):
     Returns:
     - ``int``: The new user id on success.
     - ``None``: If ``email`` already exists (integrity error).
-
-    The function uses a parameterised ``INSERT`` statement to avoid SQL
-    injection and catches the ``sqlite3.IntegrityError`` raised when the
-    ``UNIQUE`` constraint on ``email`` would be violated.
     """
     conn = get_db()
     cur = conn.cursor()
@@ -85,44 +77,42 @@ def insert_user(name, email, password_hash):
         cur.close()
         conn.close()
 
+
 def get_user_by_email(email):
-        """Retrieve a user row by email.
+    """Retrieve a user row by email.
 
-        Parameters
-        ----------
-        email : str
-            Email address of the user to find.
+    Parameters
+    ----------
+    email : str
+        Email address of the user to find.
 
-        Returns
-        -------
-        sqlite3.Row | None
-            The matching row or None if no user exists.
-        """
-        conn = get_db()
-        cur = conn.cursor()
-        try:
-            cur.execute(
-                "SELECT * FROM users WHERE email = ?",
-                (email,),
-            )
-            row = cur.fetchone()
-            return row
-        finally:
-            cur.close()
-            conn.close()
+    Returns
+    -------
+    sqlite3.Row | None
+        The matching row or None if no user exists.
+    """
+    conn = get_db()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            "SELECT * FROM users WHERE email = ?",
+            (email,),
+        )
+        row = cur.fetchone()
+        return row
+    finally:
+        cur.close()
+        conn.close()
 
 
 def seed_db():
-    """Insert a demo user and 8 sample expenses.
-
-    The function exits quietly if the `users` table already contains rows
-    to prevent duplicate inserts.
-    """
+    """Insert demo data only when the database has no users."""
     conn = get_db()
     cur = conn.cursor()
     cur.execute("SELECT COUNT(*) FROM users")
     if cur.fetchone()[0] > 0:
         cur.close()
+        conn.close()
         return
 
     # Demo user data
@@ -165,3 +155,6 @@ def seed_db():
     )
     conn.commit()
     cur.close()
+    conn.close()
+
+# End of file
