@@ -1,7 +1,7 @@
 from app import app
 
 
-def test_mobile_menu_contains_public_navigation_links():
+def test_mobile_menu_shows_public_links_when_logged_out():
     response = app.test_client().get("/")
     page = response.get_data(as_text=True)
 
@@ -12,7 +12,7 @@ def test_mobile_menu_contains_public_navigation_links():
     assert "Get started" in page
 
 
-def test_mobile_menu_contains_signed_in_navigation_links():
+def test_mobile_menu_contains_all_signed_in_navigation_links():
     client = app.test_client()
     with client.session_transaction() as session:
         session["user_id"] = 1
