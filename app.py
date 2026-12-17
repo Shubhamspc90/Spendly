@@ -1,14 +1,17 @@
 import calendar
 import datetime
+import hmac
+import math
 import os
 import re
 import secrets
+from decimal import Decimal, InvalidOperation
 
-from flask import Flask, render_template, request, redirect, url_for, session, flash
+from flask import Flask, abort, render_template, request, redirect, url_for, session, flash
 from werkzeug.security import generate_password_hash, check_password_hash
 
 # Database helpers
-from database.db import init_db, seed_db, insert_user, get_user_by_email
+from database.db import init_db, seed_db, insert_user, insert_expense, get_user_by_email
 # Query helpers for the profile page
 from database.queries import (
     get_user_by_id,
@@ -20,6 +23,15 @@ from database.queries import (
 app = Flask(__name__)
 # Set FLASK_SECRET_KEY in deployments so sessions remain valid across restarts.
 app.secret_key = os.getenv("FLASK_SECRET_KEY") or secrets.token_hex(32)
+EXPENSE_CATEGORIES = (
+    "Food",
+    "Transport",
+    "Bills",
+    "Health",
+    "Entertainment",
+    "Shopping",
+    "Other",
+)
 
 
 def _subtract_months(value: datetime.date, months: int) -> datetime.date:
@@ -38,6 +50,16 @@ def _parse_filter_date(value: str | None) -> str | None:
     except ValueError:
         return None
     return value if parsed_date.isoformat() == value else None
+
+
+def _has_more_than_two_decimal_places(value: Decimal) -> bool:
+    decimal_value = value.as_tuple()
+    decimal_places = max(0, -decimal_value.exponent)
+    for digit in reversed(decimal_value.digits):
+        if decimal_places == 0 or digit != 0:
+            break
+        decimal_places -= 1
+    return decimal_places > 2
 
 
 def _build_date_presets(
@@ -200,9 +222,86 @@ def logout():
     session.clear()
     return redirect(url_for("landing"))
 
-@app.route("/expenses/add")
+@app.route("/expenses/add", methods=["GET", "POST"])
 def add_expense():
-    return "Add expense — coming in Step 7"
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+
+    csrf_token = session.setdefault("expense_csrf_token", secrets.token_urlsafe(32))
+    form_data = {
+        "amount": "",
+        "category": "",
+        "date": "",
+        "description": "",
+    }
+
+    if request.method == "POST":
+        submitted_token = request.form.get("csrf_token", "")
+        if not hmac.compare_digest(csrf_token, submitted_token):
+            abort(400, description="Invalid form submission. Refresh and try again.")
+
+        form_data = {
+            "amount": (request.form.get("amount") or "").strip(),
+            "category": (request.form.get("category") or "").strip(),
+            "date": (request.form.get("date") or "").strip(),
+            "description": (request.form.get("description") or "").strip(),
+        }
+
+        try:
+            amount = Decimal(form_data["amount"])
+            amount_value = float(amount)
+        except (InvalidOperation, OverflowError, ValueError):
+            amount = None
+            amount_value = None
+
+        if (
+            amount is None
+            or not amount.is_finite()
+            or amount <= 0
+            or amount_value is None
+            or not math.isfinite(amount_value)
+        ):
+            error = "Enter an amount greater than zero."
+        elif _has_more_than_two_decimal_places(amount):
+            error = "Amount can have no more than two decimal places."
+        elif form_data["category"] not in EXPENSE_CATEGORIES:
+            error = "Choose a valid expense category."
+        else:
+            try:
+                parsed_date = datetime.date.fromisoformat(form_data["date"])
+            except ValueError:
+                error = "Enter a valid expense date."
+            else:
+                if parsed_date.isoformat() != form_data["date"]:
+                    error = "Enter a valid expense date."
+                elif len(form_data["description"]) > 500:
+                    error = "Description must be 500 characters or fewer."
+                else:
+                    insert_expense(
+                        session["user_id"],
+                        amount_value,
+                        form_data["category"],
+                        form_data["date"],
+                        form_data["description"] or None,
+                    )
+                    session.pop("expense_csrf_token", None)
+                    flash("Expense added successfully.", "success")
+                    return redirect(url_for("profile"))
+
+        return render_template(
+            "add_expense.html",
+            categories=EXPENSE_CATEGORIES,
+            csrf_token=csrf_token,
+            form_data=form_data,
+            error=error,
+        )
+
+    return render_template(
+        "add_expense.html",
+        categories=EXPENSE_CATEGORIES,
+        csrf_token=csrf_token,
+        form_data=form_data,
+    )
 
 @app.route("/expenses/<int:id>/edit")
 def edit_expense(id):

@@ -1,0 +1,102 @@
+.add-expense-page {
+    display: grid;
+    min-height: calc(100vh - 160px);
+    place-items: center;
+    padding: 2.5rem 1rem;
+}
+
+.add-expense-card {
+    width: min(100%, 520px);
+    padding: clamp(1.5rem, 5vw, 2.5rem);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--paper-card);
+    box-shadow: 0 8px 24px rgb(15 15 15 / 5%);
+}
+
+.add-expense-card h1 {
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 1.8rem;
+}
+
+.form-intro {
+    margin-bottom: 1.5rem;
+    color: var(--ink-muted);
+}
+
+.form-error {
+    margin-bottom: 1rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-sm);
+    background: var(--danger-light);
+    color: var(--danger);
+}
+
+.expense-form-group {
+    display: grid;
+    gap: 0.4rem;
+    margin-bottom: 1rem;
+}
+
+.expense-form-group label {
+    color: var(--ink-soft);
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.expense-form-group label span {
+    color: var(--ink-muted);
+    font-weight: 400;
+}
+
+.expense-form-group input,
+.expense-form-group select,
+.expense-form-group textarea {
+    width: 100%;
+    min-height: 2.8rem;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+    color: var(--ink);
+    font: inherit;
+}
+
+.expense-form-group textarea {
+    resize: vertical;
+}
+
+.expense-form-group input:focus,
+.expense-form-group select:focus,
+.expense-form-group textarea:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+.expense-form-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 1rem;
+    margin-top: 1.5rem;
+}
+
+.cancel-link {
+    color: var(--ink-muted);
+}
+
+.submit-button {
+    padding: 0.7rem 1.1rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: var(--paper-card);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 500;
+}
+
+.submit-button:hover {
+    background: var(--ink);
+}
