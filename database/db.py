@@ -78,6 +78,25 @@ def insert_user(name, email, password_hash):
         conn.close()
 
 
+def insert_expense(user_id, amount, category, expense_date, description):
+    """Insert an expense for a user and return the new expense id."""
+    conn = get_db()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            """
+            INSERT INTO expenses (user_id, amount, category, date, description)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (user_id, amount, category, expense_date, description),
+        )
+        conn.commit()
+        return cur.lastrowid
+    finally:
+        cur.close()
+        conn.close()
+
+
 def get_user_by_email(email):
     """Retrieve a user row by email.
 
