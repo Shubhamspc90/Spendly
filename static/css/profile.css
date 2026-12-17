@@ -164,20 +164,10 @@
     font: inherit;
 }
 
-.filter-message {
-    margin: 0 0 0.75rem;
-    color: var(--ink-muted);
-    font-size: 0.85rem;
-}
-
 .filter-help {
     margin: -0.25rem 0 0.75rem;
     color: var(--ink-muted);
     font-size: 0.78rem;
-}
-
-.filter-error {
-    color: var(--danger);
 }
 
 .empty-state {

@@ -79,6 +79,7 @@ def test_reversed_date_range_flashes_error_and_falls_back_to_all_time(client):
 
     assert response.status_code == 200
     assert "Start date must be before end date." in page
+    assert page.count("Start date must be before end date.") == 1
     assert "Before range" in page
     assert "On boundary" in page
     assert "After range" in page
