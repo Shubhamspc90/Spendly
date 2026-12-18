@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Expense — Spendly{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/add_expense.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="add-expense-page">
+    <div class="add-expense-card">
+        <h1>Edit Expense</h1>
+        <p class="form-intro">Update a previously recorded expense.</p>
+
+        {% if error %}
+        <p class="form-error" role="alert">{{ error }}</p>
+        {% endif %}
+
+        <form class="expense-form" method="post" action="{{ url_for('edit_expense', id=expense.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+            <div class="expense-form-group">
+                <label for="amount">Amount (₹)</label>
+                <input type="number" step="0.01" min="0.01" name="amount" id="amount"
+                       value="{{ form_data.amount }}" required>
+            </div>
+
+            <div class="expense-form-group">
+                <label for="category">Category</label>
+                <select name="category" id="category" required>
+                    <option value="">Select a category</option>
+                    {% for category in categories %}
+                    <option value="{{ category }}"
+                            {% if form_data.category == category %}selected{% endif %}>
+                        {{ category }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="expense-form-group">
+                <label for="date">Date</label>
+                <input type="date" name="date" id="date" value="{{ form_data.date }}" required>
+            </div>
+
+            <div class="expense-form-group">
+                <label for="description">Description <span>(optional)</span></label>
+                <textarea name="description" id="description" maxlength="200"
+                          rows="3">{{ form_data.description }}</textarea>
+            </div>
+
+            <div class="expense-form-actions">
+                <a href="{{ url_for('profile') }}" class="cancel-link">Cancel</a>
+                <button type="submit" class="submit-button">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</section>
+{% endblock %}
