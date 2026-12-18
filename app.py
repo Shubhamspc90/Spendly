@@ -14,10 +14,12 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from database.db import init_db, seed_db, insert_user, insert_expense, get_user_by_email
 # Query helpers for the profile page
 from database.queries import (
+    get_category_breakdown,
     get_user_by_id,
     get_summary_stats,
     get_recent_transactions,
-    get_category_breakdown,
+    get_expense_by_id,
+    update_expense,
 )
 
 app = Flask(__name__)
@@ -303,9 +305,85 @@ def add_expense():
         form_data=form_data,
     )
 
-@app.route("/expenses/<int:id>/edit")
+@app.route("/expenses/<int:id>/edit", methods=["GET", "POST"])
 def edit_expense(id):
-    return "Edit expense — coming in Step 8"
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+    user_id = session["user_id"]
+    expense = get_expense_by_id(id, user_id)
+    if expense is None:
+        abort(404)
+    csrf_token = session.setdefault("expense_csrf_token", secrets.token_urlsafe(32))
+    if request.method == "POST":
+        submitted_token = request.form.get("csrf_token", "")
+        if not hmac.compare_digest(csrf_token, submitted_token):
+            abort(400, description="Invalid form submission. Refresh and try again.")
+        form_data = {
+            "amount": (request.form.get("amount") or "").strip(),
+            "category": (request.form.get("category") or "").strip(),
+            "date": (request.form.get("date") or "").strip(),
+            "description": (request.form.get("description") or "").strip(),
+        }
+        try:
+            amount = Decimal(form_data["amount"])
+            amount_value = float(amount)
+        except (InvalidOperation, OverflowError, ValueError):
+            amount = None
+            amount_value = None
+        if (
+            amount is None
+            or not amount.is_finite()
+            or amount <= 0
+            or amount_value is None
+            or not math.isfinite(amount_value)
+        ):
+            error = "Enter an amount greater than zero."
+        elif _has_more_than_two_decimal_places(amount):
+            error = "Amount can have no more than two decimal places."
+        elif form_data["category"] not in EXPENSE_CATEGORIES:
+            error = "Choose a valid expense category."
+        else:
+            try:
+                parsed_date = datetime.date.fromisoformat(form_data["date"])
+            except ValueError:
+                error = "Enter a valid expense date."
+            else:
+                if parsed_date.isoformat() != form_data["date"]:
+                    error = "Enter a valid expense date."
+                elif len(form_data["description"]) > 200:
+                    error = "Description must be 200 characters or fewer."
+                else:
+                    update_expense(
+                        id,
+                        user_id,
+                        amount_value,
+                        form_data["category"],
+                        form_data["date"],
+                        form_data["description"] or None,
+                    )
+                    session.pop("expense_csrf_token", None)
+                    return redirect(url_for("profile"))
+        return render_template(
+            "edit_expense.html",
+            expense=expense,
+            error=error,
+            csrf_token=csrf_token,
+            form_data=form_data,
+            categories=EXPENSE_CATEGORIES,
+        )
+    form_data = {
+        "amount": expense["amount"] if expense["amount"] is not None else "",
+        "category": expense["category"],
+        "date": expense["date"],
+        "description": expense["description"] or "",
+    }
+    return render_template(
+        "edit_expense.html",
+        expense=expense,
+        csrf_token=csrf_token,
+        form_data=form_data,
+        categories=EXPENSE_CATEGORIES,
+    )
 
 @app.route("/expenses/<int:id>/delete")
 def delete_expense(id):

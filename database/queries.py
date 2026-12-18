@@ -120,7 +120,7 @@ def get_recent_transactions(
 ) -> List[Dict]:
     """Return a list of the *limit* most recent transactions for *user_id*.
 
-    Each item contains ``date`` (formatted as ``%b %d, %Y``), ``description``,
+    Each item contains ``id`` (int), ``date`` (formatted as ``%b %d, %Y``), ``description``,
     ``category`` and ``amount``. Optional date bounds are inclusive.
     """
     conn = get_db()
@@ -128,7 +128,7 @@ def get_recent_transactions(
         cur = conn.cursor()
         date_clause, date_params = _date_range_clause(date_from, date_to)
         cur.execute(
-            "SELECT date, description, category, amount FROM expenses "
+            "SELECT id, date, description, category, amount FROM expenses "
             "WHERE user_id = ?" + date_clause + " "
             "ORDER BY date DESC, id DESC "
             "LIMIT ?",
@@ -139,6 +139,7 @@ def get_recent_transactions(
         for row in rows:
             txns.append(
                 {
+                    "id": row["id"],
                     "date": _format_expense_date(row["date"]),
                     "description": row["description"],
                     "category": row["category"],
@@ -192,5 +193,33 @@ def get_category_breakdown(
     finally:
         conn.close()
 
-"""END of queries module.
+def get_expense_by_id(expense_id: int, user_id: int):
+    conn = get_db()
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT id, user_id, amount, category, date, description FROM expenses "
+            "WHERE id = ? AND user_id = ?",
+            (expense_id, user_id),
+        )
+        row = cur.fetchone()
+        return row
+    finally:
+        conn.close()
+
+
+def update_expense(expense_id: int, user_id: int, amount: float, category: str, date: str, description: str | None):
+    conn = get_db()
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "UPDATE expenses SET amount = ?, category = ?, date = ?, description = ? "
+            "WHERE id = ? AND user_id = ?",
+            (amount, category, date, description, expense_id, user_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    """END of queries module.
 """
