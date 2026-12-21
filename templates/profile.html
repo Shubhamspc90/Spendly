@@ -81,7 +81,14 @@
                             </span>
                         </td>
                         <td class="amount-column">₹{{ "{:,.2f}".format(txn.amount) }}</td>
-                        <td><a href="{{ url_for('edit_expense', id=txn.id) }}">Edit</a></td>
+                        <td class="actions-cell">
+                            <a href="{{ url_for('edit_expense', id=txn.id) }}">Edit</a>
+                            <form method="post" action="{{ url_for('delete_expense', id=txn.id) }}"
+                                  class="delete-expense-form" data-confirm="Delete this expense permanently?">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button type="submit" class="delete-btn">Delete</button>
+                            </form>
+                        </td>
                     </tr>
                     {% else %}
                     <tr>

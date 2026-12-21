@@ -20,6 +20,7 @@ from database.queries import (
     get_recent_transactions,
     get_expense_by_id,
     update_expense,
+    delete_expense_by_id,
 )
 
 app = Flask(__name__)
@@ -190,6 +191,7 @@ def profile():
     summary = get_summary_stats(user_id, date_from, date_to)
     if summary.get("top_category") == "---" or summary.get("top_category") is None:
         summary["top_category"] = "—"
+    csrf_token = session.setdefault("expense_csrf_token", secrets.token_urlsafe(32))
 
     recent_transactions = get_recent_transactions(
         user_id, limit=10, date_from=date_from, date_to=date_to
@@ -205,6 +207,7 @@ def profile():
         date_from=date_from,
         date_to=date_to,
         date_presets=_build_date_presets(date_from, date_to),
+        csrf_token=csrf_token,
     )
 
 @app.route("/terms")
@@ -385,9 +388,20 @@ def edit_expense(id):
         categories=EXPENSE_CATEGORIES,
     )
 
-@app.route("/expenses/<int:id>/delete")
+@app.route("/expenses/<int:id>/delete", methods=["POST"])
 def delete_expense(id):
-    return "Delete expense — coming in Step 9"
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+    user_id = session["user_id"]
+    csrf_token = session.setdefault("expense_csrf_token", secrets.token_urlsafe(32))
+    submitted_token = request.form.get("csrf_token", "")
+    if not hmac.compare_digest(csrf_token, submitted_token):
+        abort(400, description="Invalid form submission. Refresh and try again.")
+    if not delete_expense_by_id(id, user_id):
+        abort(404)
+    session.pop("expense_csrf_token", None)
+    flash("Expense deleted successfully.", "success")
+    return redirect(url_for("profile"))
 
 
 @app.route("/analytics")

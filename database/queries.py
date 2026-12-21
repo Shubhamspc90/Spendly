@@ -221,5 +221,19 @@ def update_expense(expense_id: int, user_id: int, amount: float, category: str, 
     finally:
         conn.close()
 
+def delete_expense_by_id(expense_id: int, user_id: int) -> bool:
+    """Delete *expense_id* if it belongs to *user_id*; return True if a row was deleted."""
+    conn = get_db()
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "DELETE FROM expenses WHERE id = ? AND user_id = ?",
+            (expense_id, user_id),
+        )
+        conn.commit()
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
     """END of queries module.
 """
