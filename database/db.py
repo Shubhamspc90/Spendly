@@ -3,9 +3,10 @@ import sqlite3
 from datetime import datetime, timedelta
 from werkzeug.security import generate_password_hash
 
-# Path to SQLite database file (project root)
+# Path to SQLite database file (project root, overridable for e.g. Railway volumes)
 _DB_PATH = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "..", "spendly.db")
+    os.environ.get("SPENDLY_DB_PATH")
+    or os.path.join(os.path.dirname(__file__), "..", "spendly.db")
 )
 
 

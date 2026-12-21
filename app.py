@@ -414,5 +414,8 @@ def analytics():
 if __name__ == "__main__":
     with app.app_context():
         init_db()
-        seed_db()
-    app.run(debug=True, port=5001)
+        if os.getenv("SEED_DB", "1") == "1":
+            seed_db()
+    port = int(os.getenv("PORT", 5001))
+    debug = os.getenv("FLASK_DEBUG", "1") == "1"
+    app.run(host="0.0.0.0", port=port, debug=debug)
