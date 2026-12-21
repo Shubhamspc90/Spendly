@@ -1,0 +1,6 @@
+spendly.db
+__pycache__/
+venv/
+.venv/
+.git/
+.claude/
